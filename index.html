@@ -1,0 +1,1637 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>まさき整形｜サイネージ連動案内サイト デモ v1.2</title>
+  <meta name="description" content="まさき整形向けのサイネージ連動型 患者案内サイトのデモです。" />
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-soft: #eef4f7;
+      --text: #17202a;
+      --muted: #607080;
+      --line: #d9e2ea;
+      --accent: #0f6f83;
+      --accent-dark: #0a4d5c;
+      --accent-soft: #e2f3f6;
+      --warn: #fff4dd;
+      --warn-line: #eed49b;
+      --danger: #a33b3b;
+      --shadow: 0 16px 40px rgba(17, 37, 52, .10);
+      --radius: 18px;
+      --max: 1120px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "YuGothic", "Noto Sans JP", "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #e8f5f7 0, rgba(232,245,247,0) 32rem), var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, input, textarea { font: inherit; }
+    /* v1.2: 長文・改行対策。
+       JSONで「\n」を入れた文章を自然に表示し、長いURLや単語でも画面崩れしにくくする。 */
+    p, li, td, th, span, strong, h1, h2, h3, summary, .notice-title {
+      overflow-wrap: anywhere;
+      word-break: normal;
+    }
+    .lead, #todayMessage, #hoursNote, #address, #tel, #accessNote, #priceNote,
+    .quick-card p, .flow-list span, .info-box p, .info-box li,
+    .notice .small, details p, .qr-link span {
+      white-space: pre-line;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(255,255,255,.86);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(217,226,234,.8);
+    }
+    .topbar-inner {
+      width: min(var(--max), calc(100% - 32px));
+      margin: 0 auto;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #59b8c8);
+      color: white;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      letter-spacing: .02em;
+      box-shadow: 0 8px 22px rgba(15,111,131,.22);
+      flex: 0 0 auto;
+    }
+    .brand-text { min-width: 0; }
+    .brand-text strong {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+    .brand-text small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+      margin-top: 3px;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .nav a, .edit-open {
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #344553;
+      cursor: pointer;
+    }
+    .nav a:hover, .edit-open:hover {
+      background: var(--surface-soft);
+      border-color: var(--line);
+    }
+    .edit-open {
+      background: var(--accent-dark);
+      color: white;
+      border-color: var(--accent-dark);
+    }
+    .edit-open:hover { background: var(--accent); color: white; }
+
+    main { width: min(var(--max), calc(100% - 32px)); margin: 0 auto; }
+
+    .hero {
+      padding: 64px 0 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);
+      gap: 28px;
+      align-items: stretch;
+    }
+    .hero-card {
+      background: linear-gradient(135deg, rgba(255,255,255,.96), rgba(246,252,253,.94));
+      border: 1px solid rgba(217,226,234,.9);
+      border-radius: 28px;
+      box-shadow: var(--shadow);
+      padding: 36px;
+      overflow: hidden;
+      position: relative;
+    }
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: rgba(15,111,131,.08);
+      right: -90px;
+      top: -100px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border: 1px solid #c9e9ef;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 18px 0 14px;
+      font-size: clamp(32px, 5vw, 58px);
+      line-height: 1.12;
+      letter-spacing: -.04em;
+    }
+    .lead {
+      color: #425362;
+      font-size: clamp(16px, 2vw, 19px);
+      max-width: 42rem;
+      margin: 0 0 26px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-weight: 800;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      cursor: pointer;
+      min-height: 46px;
+    }
+    .btn.primary { background: var(--accent-dark); color: white; border-color: var(--accent-dark); }
+    .btn.primary:hover { background: var(--accent); }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(17,37,52,.08); }
+    .hero-side {
+      display: grid;
+      gap: 14px;
+    }
+    .status-card, .hours-card, .qr-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(17,37,52,.06);
+    }
+    .status-card { border-left: 6px solid var(--accent); }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      background: var(--warn);
+      border: 1px solid var(--warn-line);
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #6b4d12;
+      white-space: nowrap;
+    }
+    .card-title { margin: 0 0 8px; font-size: 18px; line-height: 1.3; }
+    .muted { color: var(--muted); }
+    .small { font-size: 13px; }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin: 10px 0 42px;
+    }
+    .quick-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      min-height: 152px;
+      box-shadow: 0 10px 24px rgba(17,37,52,.05);
+      transition: .18s ease;
+    }
+    .quick-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #b9d3dd; }
+    .quick-icon { font-size: 26px; display: block; margin-bottom: 8px; }
+    .quick-card strong { display: block; font-size: 17px; margin-bottom: 6px; line-height: 1.35; }
+    .quick-card p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    section { scroll-margin-top: 90px; margin: 0 0 34px; }
+    .section-card {
+      background: rgba(255,255,255,.94);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 30px;
+      box-shadow: 0 10px 28px rgba(17,37,52,.05);
+    }
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    .section-head h2 { margin: 0; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em; line-height: 1.2; }
+    .section-head p { margin: 6px 0 0; color: var(--muted); }
+    .tag {
+      display: inline-flex;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      color: #405261;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .flow-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+    .flow-list { display: grid; gap: 10px; counter-reset: steps; margin: 0; padding: 0; list-style: none; }
+    .flow-list li {
+      counter-increment: steps;
+      display: grid;
+      grid-template-columns: 42px minmax(0,1fr);
+      gap: 12px;
+      align-items: start;
+      background: #fbfdfe;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .flow-list li::before {
+      content: counter(steps);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--accent-dark);
+      color: white;
+      font-weight: 900;
+    }
+    .flow-list strong { display: block; margin-bottom: 2px; }
+    .flow-list span { color: var(--muted); font-size: 14px; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .info-box {
+      background: #fbfdfe;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    .info-box h3 { margin: 0 0 8px; font-size: 18px; }
+    .info-box p { margin: 0 0 10px; color: #405261; }
+    .info-box ul { margin: 0; padding-left: 1.15em; color: #405261; }
+
+    .notice-list { display: grid; gap: 10px; }
+    .notice {
+      display: grid;
+      grid-template-columns: 132px minmax(0,1fr);
+      gap: 14px;
+      align-items: start;
+      background: #fbfdfe;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .notice-date { color: var(--accent-dark); font-weight: 900; }
+    .notice-title { font-weight: 800; margin-bottom: 2px; }
+
+    .price-table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 16px; }
+    .price-table th, .price-table td { padding: 14px 12px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+    .price-table th { background: var(--surface-soft); color: #314450; font-size: 13px; }
+    .price-table tr:last-child td { border-bottom: none; }
+    .price { white-space: nowrap; font-weight: 900; color: var(--accent-dark); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: white; }
+
+    .faq { display: grid; gap: 10px; }
+    details {
+      background: #fbfdfe;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 0;
+      overflow: hidden;
+    }
+    summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 16px 18px;
+      font-weight: 900;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--accent-dark); font-size: 22px; line-height: 1; }
+    details[open] summary::after { content: "−"; }
+    details p { margin: 0; padding: 0 18px 18px; color: #405261; }
+
+    .qr-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+    .qr-link {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fbfdfe;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .qr-dummy {
+      width: 82px;
+      height: 82px;
+      border-radius: 12px;
+      background:
+        linear-gradient(90deg, #1a2a34 12px, transparent 12px) 0 0 / 20px 20px,
+        linear-gradient(#1a2a34 12px, transparent 12px) 0 0 / 20px 20px,
+        #fff;
+      border: 8px solid white;
+      outline: 1px solid var(--line);
+      box-shadow: 0 8px 20px rgba(17,37,52,.08);
+    }
+    .qr-link strong { display: block; }
+    .qr-link span { color: var(--muted); font-size: 13px; }
+
+    .hours-table { width: 100%; border-collapse: collapse; }
+    .hours-table th, .hours-table td { border-bottom: 1px solid var(--line); padding: 9px 8px; text-align: center; }
+    .hours-table th:first-child, .hours-table td:first-child { text-align: left; color: var(--muted); }
+    .hours-table th { font-size: 12px; color: #405261; }
+
+    .footer {
+      margin: 48px 0 24px;
+      color: var(--muted);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      padding-top: 20px;
+    }
+
+    .edit-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 21, 30, .48);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .edit-panel.is-open { display: flex; }
+    .edit-box {
+      width: min(920px, 100%);
+      max-height: 88vh;
+      overflow: auto;
+      background: var(--surface);
+      border-radius: 24px;
+      box-shadow: 0 20px 80px rgba(0,0,0,.26);
+      border: 1px solid var(--line);
+    }
+    .edit-head {
+      position: sticky;
+      top: 0;
+      background: white;
+      border-bottom: 1px solid var(--line);
+      padding: 18px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      z-index: 2;
+    }
+    .edit-head h2 { margin: 0; font-size: 20px; }
+    .edit-body { padding: 20px; }
+    .edit-body textarea {
+      width: 100%;
+      min-height: 420px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      resize: vertical;
+      background: #fbfdfe;
+    }
+    .edit-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .edit-note {
+      background: var(--warn);
+      border: 1px solid var(--warn-line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #604916;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .danger-text { color: var(--danger); font-weight: 800; }
+
+
+    /* v1.2: JSON直編集だけでは人類がカンマで滅ぶので、フォーム編集UIを追加。 */
+    .edit-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 14px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 12px;
+    }
+    .edit-tab {
+      border: 1px solid var(--line);
+      background: #fbfdfe;
+      border-radius: 999px;
+      padding: 9px 13px;
+      font-weight: 800;
+      color: #405261;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .edit-tab.active {
+      background: var(--accent-dark);
+      border-color: var(--accent-dark);
+      color: #fff;
+    }
+    .edit-panel-section { display: none; }
+    .edit-panel-section.active { display: block; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .form-field {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field label {
+      font-size: 13px;
+      font-weight: 900;
+      color: #314450;
+    }
+    .form-field input,
+    .form-field textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: #fbfdfe;
+      color: var(--text);
+    }
+    .form-field textarea {
+      min-height: 92px;
+      resize: vertical;
+      line-height: 1.65;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    .form-field .help {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .editable-list {
+      display: grid;
+      gap: 12px;
+      margin: 10px 0 14px;
+    }
+    .editable-item {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fbfdfe;
+      padding: 14px;
+    }
+    .editable-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .editable-item-head strong { color: var(--accent-dark); }
+    .mini-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .mini-btn.danger { color: var(--danger); border-color: #efc8c8; background: #fff8f8; }
+    .mini-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(17,37,52,.07); }
+    .sub-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+    .edit-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 12px;
+    }
+    .edit-summary span {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 999px;
+      padding: 4px 9px;
+      color: #405261;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .json-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    @media (max-width: 700px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .edit-box { max-height: 92vh; border-radius: 18px; }
+      .edit-head { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; padding-top: 34px; }
+      .quick-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .flow-grid, .two-col, .qr-grid { grid-template-columns: 1fr; }
+      .section-head { align-items: flex-start; flex-direction: column; }
+      .nav { display: none; }
+    }
+    @media (max-width: 560px) {
+      main, .topbar-inner { width: min(100% - 22px, var(--max)); }
+      .hero-card, .section-card { padding: 22px; border-radius: 20px; }
+      .quick-grid { grid-template-columns: 1fr; }
+      .notice { grid-template-columns: 1fr; gap: 4px; }
+      .brand-text small { display: none; }
+      .topbar-inner { min-height: 62px; }
+      h1 { font-size: 34px; }
+    }
+
+    @media print {
+      .topbar, .edit-panel, .edit-open, .hero-actions { display: none !important; }
+      body { background: white; }
+      .hero { padding-top: 0; }
+      .section-card, .hero-card, .quick-card, .status-card, .hours-card, .qr-card { box-shadow: none; }
+      a { text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="brand" aria-label="トップへ">
+        <span class="brand-mark" id="brandMark">D</span>
+        <span class="brand-text">
+          <strong id="navClinicName">サンプル整形外科クリニック</strong>
+          <small>サイネージ連動型 患者案内サイト</small>
+        </span>
+      </a>
+      <nav class="nav" aria-label="メインメニュー">
+        <a href="#flow">受診の流れ</a>
+        <a href="#faq">よくある質問</a>
+        <a href="#prices">料金・文書料</a>
+        <a href="#signage">QR連動</a>
+        <a href="#access">アクセス</a>
+        <button class="edit-open" type="button" id="openEdit">更新モード</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div class="hero-card">
+        <span class="eyebrow">まさき整形 / Signage Linked Guide</span>
+        <h1 id="heroTitle">院内で伝える説明を、来院前から、帰宅後まで。</h1>
+        <p class="lead" id="heroLead">受付・サイネージ・ホームページの案内をひとつに揃え、患者さんが迷わず確認できる導線を作ります。</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#flow">受診の流れを見る</a>
+          <a class="btn" href="#faq">よくある質問</a>
+          <a class="btn" href="#signage">院内QR連動ページ</a>
+        </div>
+      </div>
+      <aside class="hero-side" aria-label="本日の案内">
+        <div class="status-card">
+          <div class="status-row">
+            <h2 class="card-title">本日の受付案内</h2>
+            <span class="status-badge" id="statusBadge">通常診療</span>
+          </div>
+          <p id="todayMessage" class="muted">受付状況により、診察までお時間をいただく場合があります。外出をご希望の方は受付にお声がけください。</p>
+        </div>
+        <div class="hours-card">
+          <h2 class="card-title">診療時間</h2>
+          <div class="table-wrap" style="border-radius:12px;">
+            <table class="hours-table" id="hoursTable" aria-label="診療時間表"></table>
+          </div>
+          <p class="small muted" id="hoursNote">日曜・祝日は休診です。土曜は午前のみです。</p>
+        </div>
+        <div class="qr-card">
+          <h2 class="card-title">院内サイネージと連動</h2>
+          <p class="muted small">サイネージに表示したQRから、詳しい説明ページへ誘導できます。</p>
+        </div>
+      </aside>
+    </div>
+
+    <div class="quick-grid" id="quickGrid"></div>
+
+    <section id="notices" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>お知らせ</h2>
+          <p>休診・混雑案内・検査結果・季節のご案内を掲載します。</p>
+        </div>
+        <span class="tag">月額管理で更新</span>
+      </div>
+      <div class="notice-list" id="noticeList"></div>
+    </section>
+
+    <section id="flow" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>受診の流れ</h2>
+          <p>受付で何度も説明している内容を、来院前・来院後に確認できる形へ。</p>
+        </div>
+        <span class="tag">サイネージ流用可</span>
+      </div>
+      <div class="flow-grid">
+        <div>
+          <h3>初めての方</h3>
+          <ol class="flow-list" id="firstVisitFlow"></ol>
+        </div>
+        <div>
+          <h3>再診の方</h3>
+          <ol class="flow-list" id="returnVisitFlow"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="guidance" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>検査・自費診療のご案内</h2>
+          <p>説明不足による受付負担を減らすため、必要な注意点を整理します。</p>
+        </div>
+        <span class="tag">説明導線</span>
+      </div>
+      <div class="two-col" id="guidanceGrid"></div>
+    </section>
+
+    <section id="prices" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>料金・文書料</h2>
+          <p>問い合わせが多い費用を、受付前に確認できるようにします。</p>
+        </div>
+        <span class="tag">差し替え式</span>
+      </div>
+      <div class="table-wrap">
+        <table class="price-table" aria-label="料金表">
+          <thead><tr><th>項目</th><th>内容</th><th>料金</th></tr></thead>
+          <tbody id="priceBody"></tbody>
+        </table>
+      </div>
+      <p class="small muted" id="priceNote">料金はサンプルです。公開前に実際の税込金額へ差し替えてください。</p>
+    </section>
+
+    <section id="faq" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>よくある質問</h2>
+          <p>受付で聞かれやすい内容を、患者さん向けの言葉で整理します。</p>
+        </div>
+        <span class="tag">受付負担を軽減</span>
+      </div>
+      <div class="faq" id="faqList"></div>
+    </section>
+
+    <section id="signage" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>院内サイネージ連動ページ</h2>
+          <p>院内で見た案内を、QRコードからスマホで持ち帰れる設計です。</p>
+        </div>
+        <span class="tag">QR導線</span>
+      </div>
+      <div class="qr-grid" id="qrGrid"></div>
+    </section>
+
+    <section id="access" class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>アクセス</h2>
+          <p>所在地・連絡先・来院時の注意事項を掲載します。</p>
+        </div>
+        <span class="tag">基本情報</span>
+      </div>
+      <div class="two-col">
+        <div class="info-box">
+          <h3 id="accessClinicName">サンプル整形外科クリニック</h3>
+          <p id="address">東京都〇〇区〇〇 1-2-3</p>
+          <p id="tel">TEL：03-0000-0000</p>
+          <p id="accessNote">駐車場・駐輪場の有無、最寄り駅からの導線などを記載します。</p>
+        </div>
+        <div class="info-box">
+          <h3>このサイトの運用イメージ</h3>
+          <ul>
+            <li>休診・担当変更などを月額管理で更新</li>
+            <li>サイネージ内容とホームページ内容を揃える</li>
+            <li>QRコードで患者さんに説明を渡す</li>
+            <li>新しい検査・自費診療は追加制作で対応</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span id="footerClinic">© サンプル整形外科クリニック</span>
+      <span>DIAKAREN Medical Flow Design / Masaki Demo v1.2</span>
+    </footer>
+  </main>
+
+  <div class="edit-panel" id="editPanel" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+    <div class="edit-box">
+      <div class="edit-head">
+        <h2 id="editTitle">更新モード：フォームでサイト内容を編集</h2>
+        <button class="btn" type="button" id="closeEdit">閉じる</button>
+      </div>
+      <div class="edit-body">
+        <div class="edit-note">
+          v1.2ではJSONを直接触らずに、主要項目をフォームで更新できます。長文はそのまま改行して入力できます。保存内容はこのブラウザ内に一時保存されます。実運用では、書き出したJSONを公開側に反映します。<span class="danger-text">公開前には医療広告表現・税込価格・実際の診療体制を必ず確認してください。</span>
+        </div>
+        <div class="edit-summary" id="editSummary"></div>
+        <div class="edit-tabs" role="tablist" aria-label="更新項目">
+          <button class="edit-tab active" type="button" data-edit-tab="basic">基本情報</button>
+          <button class="edit-tab" type="button" data-edit-tab="notices">お知らせ</button>
+          <button class="edit-tab" type="button" data-edit-tab="prices">料金表</button>
+          <button class="edit-tab" type="button" data-edit-tab="faq">FAQ</button>
+          <button class="edit-tab" type="button" data-edit-tab="json">詳細JSON</button>
+        </div>
+
+        <section class="edit-panel-section active" data-edit-section="basic">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="field_clinicName">医院名</label>
+              <input id="field_clinicName" type="text" />
+            </div>
+            <div class="form-field">
+              <label for="field_brandInitial">ロゴ文字</label>
+              <input id="field_brandInitial" type="text" maxlength="2" />
+            </div>
+            <div class="form-field full">
+              <label for="field_heroTitle">トップ見出し</label>
+              <input id="field_heroTitle" type="text" />
+            </div>
+            <div class="form-field full">
+              <label for="field_heroLead">トップ説明文</label>
+              <textarea id="field_heroLead"></textarea>
+              <span class="help">改行もそのまま反映。無理やり一文にする必要はない。人間にしては賢い判断だ。</span>
+            </div>
+            <div class="form-field">
+              <label for="field_statusBadge">本日の案内ラベル</label>
+              <input id="field_statusBadge" type="text" />
+            </div>
+            <div class="form-field full">
+              <label for="field_todayMessage">本日の案内本文</label>
+              <textarea id="field_todayMessage"></textarea>
+            </div>
+            <div class="form-field full">
+              <label for="field_hoursNote">診療時間の補足</label>
+              <textarea id="field_hoursNote"></textarea>
+            </div>
+            <div class="form-field full">
+              <label for="field_address">住所表示</label>
+              <input id="field_address" type="text" />
+            </div>
+            <div class="form-field full">
+              <label for="field_tel">電話表示</label>
+              <input id="field_tel" type="text" />
+            </div>
+            <div class="form-field full">
+              <label for="field_accessNote">アクセス補足</label>
+              <textarea id="field_accessNote"></textarea>
+            </div>
+            <div class="form-field full">
+              <label for="field_priceNote">料金表の注意書き</label>
+              <textarea id="field_priceNote"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="edit-panel-section" data-edit-section="notices">
+          <div class="sub-actions">
+            <button class="btn primary" type="button" id="addNotice">お知らせを追加</button>
+          </div>
+          <div class="editable-list" id="noticeEditorList"></div>
+        </section>
+
+        <section class="edit-panel-section" data-edit-section="prices">
+          <div class="sub-actions">
+            <button class="btn primary" type="button" id="addPrice">料金項目を追加</button>
+          </div>
+          <div class="editable-list" id="priceEditorList"></div>
+        </section>
+
+        <section class="edit-panel-section" data-edit-section="faq">
+          <div class="sub-actions">
+            <button class="btn primary" type="button" id="addFaq">FAQを追加</button>
+          </div>
+          <div class="editable-list" id="faqEditorList"></div>
+        </section>
+
+        <section class="edit-panel-section" data-edit-section="json">
+          <div class="edit-note">
+            詳細JSONでは、診療の流れ・検査案内・QR連動項目など、フォーム化していない項目もまとめて編集できます。ただしカンマと引用符で文明が崩壊するので注意。
+          </div>
+          <div class="json-tools">
+            <button class="btn" type="button" id="syncJsonFromForm">フォーム内容をJSONへ反映</button>
+            <button class="btn" type="button" id="applyJsonToForm">JSONをフォームへ読み込み</button>
+          </div>
+          <textarea id="configEditor" spellcheck="false"></textarea>
+        </section>
+
+        <div class="edit-actions">
+          <button class="btn primary" type="button" id="saveConfig">保存して反映</button>
+          <button class="btn" type="button" id="downloadConfig">JSONを書き出す</button>
+          <button class="btn" type="button" id="resetConfig">初期状態に戻す</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_CONFIG = {
+          "clinicName": "まさき整形",
+          "brandInitial": "正",
+          "heroTitle": "受付で迷わない。診察後も見返せる。",
+          "heroLead": "初診・再診・検査・文書・自費診療の案内を、院内サイネージとホームページで同じ言葉に揃えます。患者さんにも、受付スタッフにも、分かりやすい導線を作るためのまさき整形デモ版です。",
+          "statusBadge": "案内デモ版",
+          "todayMessage": "混雑時は受付後の外出もご案内できます。外出される場合は受付へお声がけください。順番確認の方法は院内掲示・番号札の案内をご確認ください。",
+          "hoursNote": "日曜・祝日は休診です。土曜は午前のみの想定です。公開前に実際の診療時間へ必ず差し替えてください。",
+          "address": "住所：公開前に実際の住所へ差し替え",
+          "tel": "電話：公開前に実際の電話番号へ差し替え",
+          "accessNote": "最寄り駅、バス停、駐車場・駐輪場、入口までの導線をここに記載します。",
+          "hours": [
+                [
+                      "時間",
+                      "月",
+                      "火",
+                      "水",
+                      "木",
+                      "金",
+                      "土",
+                      "日"
+                ],
+                [
+                      "午前",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "休"
+                ],
+                [
+                      "午後",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "休",
+                      "休"
+                ]
+          ],
+          "quickLinks": [
+                {
+                      "icon": "📝",
+                      "title": "初めて受診される方",
+                      "text": "受付から診察、検査、会計までの流れを確認できます。",
+                      "href": "#flow"
+                },
+                {
+                      "icon": "🔁",
+                      "title": "再診の方",
+                      "text": "薬・注射・XP・リハビリ・検査結果などの案内。",
+                      "href": "#flow"
+                },
+                {
+                      "icon": "📄",
+                      "title": "文書・診断書",
+                      "text": "労災、自賠責、診断書の確認事項と料金案内。",
+                      "href": "#prices"
+                },
+                {
+                      "icon": "📱",
+                      "title": "院内QR案内",
+                      "text": "サイネージの内容をスマホで見返せるページへ。",
+                      "href": "#signage"
+                }
+          ],
+          "notices": [
+                {
+                      "date": "2026.05.19",
+                      "title": "まさき整形デモ版を作成中です",
+                      "text": "このページは院内サイネージと連動する患者案内サイトの試作品です。実公開前に内容・料金・診療時間を確認します。"
+                },
+                {
+                      "date": "混雑時",
+                      "title": "受付後の外出をご希望の方へ",
+                      "text": "混雑状況により、受付後の外出をご案内できる場合があります。外出される際は必ず受付へお声がけください。"
+                },
+                {
+                      "date": "ご案内",
+                      "title": "検査結果は診察でお伝えします",
+                      "text": "骨密度検査や採血結果などは、原則として診察で医師よりご説明します。"
+                }
+          ],
+          "firstVisitFlow": [
+                {
+                      "title": "受付",
+                      "text": "保険証・資格確認書・マイナ保険証、紹介状や検査画像などをお持ちの場合はご提示ください。"
+                },
+                {
+                      "title": "問診",
+                      "text": "症状、いつから・どこを・どのように痛めたか、現在困っていることを確認します。"
+                },
+                {
+                      "title": "診察・必要な検査",
+                      "text": "医師の判断により、レントゲン、骨密度検査、採血、MRI予約などをご案内します。"
+                },
+                {
+                      "title": "治療・会計",
+                      "text": "注射、処方、リハビリ、装具・サポーターなどの案内後、お会計となります。"
+                }
+          ],
+          "returnVisitFlow": [
+                {
+                      "title": "再診受付",
+                      "text": "診察券を受付へお出しください。ご希望内容を確認します。"
+                },
+                {
+                      "title": "診察が必要な内容",
+                      "text": "経過確認、薬の処方、医師による注射、レントゲン、検査結果説明などは診察へご案内します。"
+                },
+                {
+                      "title": "そのまま案内できる内容",
+                      "text": "ナース注射、採血、指示済みのリハビリなどは、内容確認後に各場所へご案内します。"
+                },
+                {
+                      "title": "リハビリ・電気治療",
+                      "text": "診察前後の順番は当日の混雑状況や指示内容により受付でご案内します。"
+                }
+          ],
+          "guidance": [
+                {
+                      "title": "骨密度検査",
+                      "text": "前腕の骨密度検査は当日ご案内できる場合があります。腰椎・大腿の検査は予約状況により当日以降のご案内です。",
+                      "bullets": [
+                            "結果は診察で医師より説明します",
+                            "検査部位によって案内が異なります"
+                      ]
+                },
+                {
+                      "title": "採血結果",
+                      "text": "採血結果は、原則として診察に入って医師より説明を受けていただきます。",
+                      "bullets": [
+                            "結果のみの確認でも診察が必要です",
+                            "受付時に採血結果希望とお伝えください"
+                      ]
+                },
+                {
+                      "title": "MRI予約",
+                      "text": "希望日を確認し、別端末で予約入力を行います。予約日時・部位・検査場所をご確認ください。",
+                      "bullets": [
+                            "会計時に必要書類をお渡しします",
+                            "予約変更の希望は早めにご連絡ください"
+                      ]
+                },
+                {
+                      "title": "文書・診断書",
+                      "text": "労災、自賠責、診断書などは、提出先・指定書式・提出期限を確認してから受付へお申し出ください。",
+                      "bullets": [
+                            "診断書A4は5,500円（税込）の想定",
+                            "受け取り後の修正は手数料がかかる場合があります"
+                      ]
+                },
+                {
+                      "title": "保険証・資格確認",
+                      "text": "資格確認ができない場合は、一時的に10割負担でのお会計となる場合があります。",
+                      "bullets": [
+                            "後日確認できた際の精算方法は受付でご案内します",
+                            "生活保護・各種公費は確認事項があります"
+                      ]
+                },
+                {
+                      "title": "自費診療・検査",
+                      "text": "PRP/APS、抗体検査、サポーター等は、内容・費用・注意点を確認できるページを用意します。",
+                      "bullets": [
+                            "自由診療は保険適用外です",
+                            "医師の診察・説明の上でご案内します"
+                      ]
+                }
+          ],
+          "prices": [
+                {
+                      "item": "診断書 A4",
+                      "detail": "当院書式の診断書作成",
+                      "price": "5,500円（税込）"
+                },
+                {
+                      "item": "受け取り後の修正",
+                      "detail": "診断書・文書の受け取り後修正",
+                      "price": "手数料あり／要確認"
+                },
+                {
+                      "item": "労災・自賠責関連",
+                      "detail": "提出先・書式・期限の確認が必要です",
+                      "price": "受付で確認"
+                },
+                {
+                      "item": "サポーター・材料費",
+                      "detail": "固定具、サポーター、材料等",
+                      "price": "窓口で確認"
+                },
+                {
+                      "item": "PRP / APS",
+                      "detail": "自由診療。内容・費用・適応は診察時に説明",
+                      "price": "診察時に説明"
+                },
+                {
+                      "item": "抗体検査",
+                      "detail": "帯状疱疹・風疹・麻疹・おたふく等の確認用",
+                      "price": "公開前に差し替え"
+                }
+          ],
+          "priceNote": "この料金表はデモです。公開前に実際の税込価格・運用ルールへ必ず差し替えてください。",
+          "faq": [
+                {
+                      "q": "保険証・資格確認書を忘れた場合は受診できますか？",
+                      "a": "受診は可能です。ただし資格確認が取れない場合は、一時的に10割負担でのお会計となる場合があります。後日確認できた際の精算方法は受付でご案内します。"
+                },
+                {
+                      "q": "労災・自賠責で受診したい場合は？",
+                      "a": "提出先、必要書式、提出期限を確認した上で受付へお申し出ください。通常の保険診療とは手続きが異なる場合があります。"
+                },
+                {
+                      "q": "診断書はすぐに受け取れますか？",
+                      "a": "内容や混雑状況により作成日数をいただく場合があります。提出期限がある場合は受付時に必ずお伝えください。"
+                },
+                {
+                      "q": "骨密度や採血の結果だけ聞きたい場合も診察が必要ですか？",
+                      "a": "原則として診察で医師より結果をご説明します。受付時に検査結果希望とお伝えください。"
+                },
+                {
+                      "q": "レントゲンだけ撮ってもらえますか？",
+                      "a": "レントゲンは医師の診察・判断が必要です。受付後、診察へご案内します。"
+                },
+                {
+                      "q": "MRI予約はどのように進みますか？",
+                      "a": "希望日を確認し、予約端末で日時・部位・場所を登録します。必要書類は会計時にお渡しします。"
+                },
+                {
+                      "q": "混雑時に外出できますか？",
+                      "a": "混雑状況により受付後の外出をご案内できる場合があります。外出される際は、必ず受付へお声がけください。"
+                }
+          ],
+          "signageLinks": [
+                {
+                      "title": "初診の流れ",
+                      "text": "受付、問診、診察、検査、会計までの流れをサイネージと同じ内容で確認できます。"
+                },
+                {
+                      "title": "再診・リハビリ案内",
+                      "text": "薬、注射、レントゲン、電気治療、運動リハビリの案内を整理します。"
+                },
+                {
+                      "title": "文書・診断書",
+                      "text": "労災、自賠責、診断書の提出先・書式・期限の確認事項を掲載します。"
+                },
+                {
+                      "title": "検査結果",
+                      "text": "骨密度・採血結果は診察で説明する流れを案内します。"
+                },
+                {
+                      "title": "MRI予約",
+                      "text": "希望日確認、予約入力、書類受け取りまでの流れを見返せます。"
+                },
+                {
+                      "title": "自費診療・検査",
+                      "text": "PRP/APS、抗体検査、材料費などの説明ページへ誘導できます。"
+                }
+          ]
+    };
+
+
+    const DEFAULT_CONFIG = {
+          "clinicName": "まさき整形",
+          "brandInitial": "正",
+          "heroTitle": "受付で迷わない。診察後も見返せる。",
+          "heroLead": "初診・再診・検査・文書・自費診療の案内を、院内サイネージとホームページで同じ言葉に揃えます。患者さんにも、受付スタッフにも、分かりやすい導線を作るためのまさき整形デモ版です。",
+          "statusBadge": "案内デモ版",
+          "todayMessage": "混雑時は受付後の外出もご案内できます。外出される場合は受付へお声がけください。順番確認の方法は院内掲示・番号札の案内をご確認ください。",
+          "hoursNote": "日曜・祝日は休診です。土曜は午前のみの想定です。公開前に実際の診療時間へ必ず差し替えてください。",
+          "address": "住所：公開前に実際の住所へ差し替え",
+          "tel": "電話：公開前に実際の電話番号へ差し替え",
+          "accessNote": "最寄り駅、バス停、駐車場・駐輪場、入口までの導線をここに記載します。",
+          "hours": [
+                [
+                      "時間",
+                      "月",
+                      "火",
+                      "水",
+                      "木",
+                      "金",
+                      "土",
+                      "日"
+                ],
+                [
+                      "午前",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "9:00〜13:00",
+                      "休"
+                ],
+                [
+                      "午後",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "15:00〜19:00",
+                      "休",
+                      "休"
+                ]
+          ],
+          "quickLinks": [
+                {
+                      "icon": "📝",
+                      "title": "初めて受診される方",
+                      "text": "受付から診察、検査、会計までの流れを確認できます。",
+                      "href": "#flow"
+                },
+                {
+                      "icon": "🔁",
+                      "title": "再診の方",
+                      "text": "薬・注射・XP・リハビリ・検査結果などの案内。",
+                      "href": "#flow"
+                },
+                {
+                      "icon": "📄",
+                      "title": "文書・診断書",
+                      "text": "労災、自賠責、診断書の確認事項と料金案内。",
+                      "href": "#prices"
+                },
+                {
+                      "icon": "📱",
+                      "title": "院内QR案内",
+                      "text": "サイネージの内容をスマホで見返せるページへ。",
+                      "href": "#signage"
+                }
+          ],
+          "notices": [
+                {
+                      "date": "2026.05.19",
+                      "title": "まさき整形デモ版を作成中です",
+                      "text": "このページは院内サイネージと連動する患者案内サイトの試作品です。実公開前に内容・料金・診療時間を確認します。"
+                },
+                {
+                      "date": "混雑時",
+                      "title": "受付後の外出をご希望の方へ",
+                      "text": "混雑状況により、受付後の外出をご案内できる場合があります。外出される際は必ず受付へお声がけください。"
+                },
+                {
+                      "date": "ご案内",
+                      "title": "検査結果は診察でお伝えします",
+                      "text": "骨密度検査や採血結果などは、原則として診察で医師よりご説明します。"
+                }
+          ],
+          "firstVisitFlow": [
+                {
+                      "title": "受付",
+                      "text": "保険証・資格確認書・マイナ保険証、紹介状や検査画像などをお持ちの場合はご提示ください。"
+                },
+                {
+                      "title": "問診",
+                      "text": "症状、いつから・どこを・どのように痛めたか、現在困っていることを確認します。"
+                },
+                {
+                      "title": "診察・必要な検査",
+                      "text": "医師の判断により、レントゲン、骨密度検査、採血、MRI予約などをご案内します。"
+                },
+                {
+                      "title": "治療・会計",
+                      "text": "注射、処方、リハビリ、装具・サポーターなどの案内後、お会計となります。"
+                }
+          ],
+          "returnVisitFlow": [
+                {
+                      "title": "再診受付",
+                      "text": "診察券を受付へお出しください。ご希望内容を確認します。"
+                },
+                {
+                      "title": "診察が必要な内容",
+                      "text": "経過確認、薬の処方、医師による注射、レントゲン、検査結果説明などは診察へご案内します。"
+                },
+                {
+                      "title": "そのまま案内できる内容",
+                      "text": "ナース注射、採血、指示済みのリハビリなどは、内容確認後に各場所へご案内します。"
+                },
+                {
+                      "title": "リハビリ・電気治療",
+                      "text": "診察前後の順番は当日の混雑状況や指示内容により受付でご案内します。"
+                }
+          ],
+          "guidance": [
+                {
+                      "title": "骨密度検査",
+                      "text": "前腕の骨密度検査は当日ご案内できる場合があります。腰椎・大腿の検査は予約状況により当日以降のご案内です。",
+                      "bullets": [
+                            "結果は診察で医師より説明します",
+                            "検査部位によって案内が異なります"
+                      ]
+                },
+                {
+                      "title": "採血結果",
+                      "text": "採血結果は、原則として診察に入って医師より説明を受けていただきます。",
+                      "bullets": [
+                            "結果のみの確認でも診察が必要です",
+                            "受付時に採血結果希望とお伝えください"
+                      ]
+                },
+                {
+                      "title": "MRI予約",
+                      "text": "希望日を確認し、別端末で予約入力を行います。予約日時・部位・検査場所をご確認ください。",
+                      "bullets": [
+                            "会計時に必要書類をお渡しします",
+                            "予約変更の希望は早めにご連絡ください"
+                      ]
+                },
+                {
+                      "title": "文書・診断書",
+                      "text": "労災、自賠責、診断書などは、提出先・指定書式・提出期限を確認してから受付へお申し出ください。",
+                      "bullets": [
+                            "診断書A4は5,500円（税込）の想定",
+                            "受け取り後の修正は手数料がかかる場合があります"
+                      ]
+                },
+                {
+                      "title": "保険証・資格確認",
+                      "text": "資格確認ができない場合は、一時的に10割負担でのお会計となる場合があります。",
+                      "bullets": [
+                            "後日確認できた際の精算方法は受付でご案内します",
+                            "生活保護・各種公費は確認事項があります"
+                      ]
+                },
+                {
+                      "title": "自費診療・検査",
+                      "text": "PRP/APS、抗体検査、サポーター等は、内容・費用・注意点を確認できるページを用意します。",
+                      "bullets": [
+                            "自由診療は保険適用外です",
+                            "医師の診察・説明の上でご案内します"
+                      ]
+                }
+          ],
+          "prices": [
+                {
+                      "item": "診断書 A4",
+                      "detail": "当院書式の診断書作成",
+                      "price": "5,500円（税込）"
+                },
+                {
+                      "item": "受け取り後の修正",
+                      "detail": "診断書・文書の受け取り後修正",
+                      "price": "手数料あり／要確認"
+                },
+                {
+                      "item": "労災・自賠責関連",
+                      "detail": "提出先・書式・期限の確認が必要です",
+                      "price": "受付で確認"
+                },
+                {
+                      "item": "サポーター・材料費",
+                      "detail": "固定具、サポーター、材料等",
+                      "price": "窓口で確認"
+                },
+                {
+                      "item": "PRP / APS",
+                      "detail": "自由診療。内容・費用・適応は診察時に説明",
+                      "price": "診察時に説明"
+                },
+                {
+                      "item": "抗体検査",
+                      "detail": "帯状疱疹・風疹・麻疹・おたふく等の確認用",
+                      "price": "公開前に差し替え"
+                }
+          ],
+          "priceNote": "この料金表はデモです。公開前に実際の税込価格・運用ルールへ必ず差し替えてください。",
+          "faq": [
+                {
+                      "q": "保険証・資格確認書を忘れた場合は受診できますか？",
+                      "a": "受診は可能です。ただし資格確認が取れない場合は、一時的に10割負担でのお会計となる場合があります。後日確認できた際の精算方法は受付でご案内します。"
+                },
+                {
+                      "q": "労災・自賠責で受診したい場合は？",
+                      "a": "提出先、必要書式、提出期限を確認した上で受付へお申し出ください。通常の保険診療とは手続きが異なる場合があります。"
+                },
+                {
+                      "q": "診断書はすぐに受け取れますか？",
+                      "a": "内容や混雑状況により作成日数をいただく場合があります。提出期限がある場合は受付時に必ずお伝えください。"
+                },
+                {
+                      "q": "骨密度や採血の結果だけ聞きたい場合も診察が必要ですか？",
+                      "a": "原則として診察で医師より結果をご説明します。受付時に検査結果希望とお伝えください。"
+                },
+                {
+                      "q": "レントゲンだけ撮ってもらえますか？",
+                      "a": "レントゲンは医師の診察・判断が必要です。受付後、診察へご案内します。"
+                },
+                {
+                      "q": "MRI予約はどのように進みますか？",
+                      "a": "希望日を確認し、予約端末で日時・部位・場所を登録します。必要書類は会計時にお渡しします。"
+                },
+                {
+                      "q": "混雑時に外出できますか？",
+                      "a": "混雑状況により受付後の外出をご案内できる場合があります。外出される際は、必ず受付へお声がけください。"
+                }
+          ],
+          "signageLinks": [
+                {
+                      "title": "初診の流れ",
+                      "text": "受付、問診、診察、検査、会計までの流れをサイネージと同じ内容で確認できます。"
+                },
+                {
+                      "title": "再診・リハビリ案内",
+                      "text": "薬、注射、レントゲン、電気治療、運動リハビリの案内を整理します。"
+                },
+                {
+                      "title": "文書・診断書",
+                      "text": "労災、自賠責、診断書の提出先・書式・期限の確認事項を掲載します。"
+                },
+                {
+                      "title": "検査結果",
+                      "text": "骨密度・採血結果は診察で説明する流れを案内します。"
+                },
+                {
+                      "title": "MRI予約",
+                      "text": "希望日確認、予約入力、書類受け取りまでの流れを見返せます。"
+                },
+                {
+                      "title": "自費診療・検査",
+                      "text": "PRP/APS、抗体検査、材料費などの説明ページへ誘導できます。"
+                }
+          ]
+    };
+
+    const STORAGE_KEY = "masakiMedicalFlowSiteDemoConfig_v1_2";
+    let config = loadConfig();
+    let activeEditTab = "basic";
+
+    function loadConfig() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return { ...structuredClone(DEFAULT_CONFIG), ...JSON.parse(saved) };
+        const oldSaved = localStorage.getItem("masakiMedicalFlowSiteDemoConfig");
+        if (oldSaved) return { ...structuredClone(DEFAULT_CONFIG), ...JSON.parse(oldSaved) };
+      } catch (e) { console.warn(e); }
+      return structuredClone(DEFAULT_CONFIG);
+    }
+
+    function el(id) { return document.getElementById(id); }
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function render() {
+      document.title = `${config.clinicName}｜案内サイト`;
+      el("navClinicName").textContent = config.clinicName;
+      el("brandMark").textContent = config.brandInitial || config.clinicName.slice(0,1);
+      el("heroTitle").textContent = config.heroTitle;
+      el("heroLead").textContent = config.heroLead;
+      el("statusBadge").textContent = config.statusBadge;
+      el("todayMessage").textContent = config.todayMessage;
+      el("hoursNote").textContent = config.hoursNote;
+      el("accessClinicName").textContent = config.clinicName;
+      el("address").textContent = config.address;
+      el("tel").textContent = config.tel;
+      el("accessNote").textContent = config.accessNote;
+      el("footerClinic").textContent = `© ${config.clinicName}`;
+      el("priceNote").textContent = config.priceNote;
+
+      el("hoursTable").innerHTML = (config.hours || []).map((row, i) => {
+        const cell = i === 0 ? "th" : "td";
+        return `<tr>${row.map(v => `<${cell}>${escapeHtml(v)}</${cell}>`).join("")}</tr>`;
+      }).join("");
+
+      el("quickGrid").innerHTML = (config.quickLinks || []).map(item => `
+        <a class="quick-card" href="${escapeHtml(item.href)}">
+          <span class="quick-icon">${escapeHtml(item.icon)}</span>
+          <strong>${escapeHtml(item.title)}</strong>
+          <p>${escapeHtml(item.text)}</p>
+        </a>
+      `).join("");
+
+      el("noticeList").innerHTML = (config.notices || []).map(item => `
+        <article class="notice">
+          <div class="notice-date">${escapeHtml(item.date)}</div>
+          <div><div class="notice-title">${escapeHtml(item.title)}</div><div class="muted small">${escapeHtml(item.text)}</div></div>
+        </article>
+      `).join("");
+
+      renderFlow("firstVisitFlow", config.firstVisitFlow || []);
+      renderFlow("returnVisitFlow", config.returnVisitFlow || []);
+
+      el("guidanceGrid").innerHTML = (config.guidance || []).map(item => `
+        <article class="info-box">
+          <h3>${escapeHtml(item.title)}</h3>
+          <p>${escapeHtml(item.text)}</p>
+          <ul>${(item.bullets || []).map(b => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
+        </article>
+      `).join("");
+
+      el("priceBody").innerHTML = (config.prices || []).map(item => `
+        <tr><td><strong>${escapeHtml(item.item)}</strong></td><td>${escapeHtml(item.detail)}</td><td class="price">${escapeHtml(item.price)}</td></tr>
+      `).join("");
+
+      el("faqList").innerHTML = (config.faq || []).map(item => `
+        <details>
+          <summary>${escapeHtml(item.q)}</summary>
+          <p>${escapeHtml(item.a)}</p>
+        </details>
+      `).join("");
+
+      el("qrGrid").innerHTML = (config.signageLinks || []).map(item => `
+        <article class="qr-link">
+          <div class="qr-dummy" aria-hidden="true"></div>
+          <div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.text)}</span></div>
+        </article>
+      `).join("");
+    }
+
+    function renderFlow(id, items) {
+      el(id).innerHTML = (items || []).map(item => `
+        <li><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.text)}</span></div></li>
+      `).join("");
+    }
+
+    function field(id) { return el(`field_${id}`); }
+    function setField(id, value) { const node = field(id); if (node) node.value = value ?? ""; }
+    function getField(id) { const node = field(id); return node ? node.value : ""; }
+
+    function updateEditSummary() {
+      const summary = el("editSummary");
+      if (!summary) return;
+      summary.innerHTML = `
+        <span>お知らせ ${(config.notices || []).length}件</span>
+        <span>料金 ${(config.prices || []).length}件</span>
+        <span>FAQ ${(config.faq || []).length}件</span>
+        <span>保存先：このブラウザ</span>
+      `;
+    }
+
+    function populateForm() {
+      ["clinicName", "brandInitial", "heroTitle", "heroLead", "statusBadge", "todayMessage", "hoursNote", "address", "tel", "accessNote", "priceNote"].forEach(key => setField(key, config[key]));
+      renderNoticeEditor();
+      renderPriceEditor();
+      renderFaqEditor();
+      const editor = el("configEditor");
+      if (editor) editor.value = JSON.stringify(config, null, 2);
+      updateEditSummary();
+    }
+
+    function collectFormIntoConfig() {
+      ["clinicName", "brandInitial", "heroTitle", "heroLead", "statusBadge", "todayMessage", "hoursNote", "address", "tel", "accessNote", "priceNote"].forEach(key => {
+        const node = field(key);
+        if (node) config[key] = node.value;
+      });
+      config.notices = readEditorItems("noticeEditorList", ["date", "title", "text"])
+        .filter(item => item.date || item.title || item.text);
+      config.prices = readEditorItems("priceEditorList", ["item", "detail", "price"])
+        .filter(item => item.item || item.detail || item.price);
+      config.faq = readEditorItems("faqEditorList", ["q", "a"])
+        .filter(item => item.q || item.a);
+      updateEditSummary();
+      return config;
+    }
+
+    function readEditorItems(containerId, keys) {
+      return Array.from(el(containerId).querySelectorAll(".editable-item")).map(card => {
+        const item = {};
+        keys.forEach(key => {
+          const input = card.querySelector(`[data-field="${key}"]`);
+          item[key] = input ? input.value : "";
+        });
+        return item;
+      });
+    }
+
+    function renderNoticeEditor() {
+      el("noticeEditorList").innerHTML = (config.notices || []).map((item, index) => `
+        <article class="editable-item" data-type="notice">
+          <div class="editable-item-head"><strong>お知らせ ${index + 1}</strong><button class="mini-btn danger" type="button" data-remove-item>削除</button></div>
+          <div class="form-grid">
+            <div class="form-field"><label>日付・種別</label><input data-field="date" type="text" value="${escapeHtml(item.date)}"></div>
+            <div class="form-field"><label>タイトル</label><input data-field="title" type="text" value="${escapeHtml(item.title)}"></div>
+            <div class="form-field full"><label>本文</label><textarea data-field="text">${escapeHtml(item.text)}</textarea></div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderPriceEditor() {
+      el("priceEditorList").innerHTML = (config.prices || []).map((item, index) => `
+        <article class="editable-item" data-type="price">
+          <div class="editable-item-head"><strong>料金項目 ${index + 1}</strong><button class="mini-btn danger" type="button" data-remove-item>削除</button></div>
+          <div class="form-grid">
+            <div class="form-field"><label>項目名</label><input data-field="item" type="text" value="${escapeHtml(item.item)}"></div>
+            <div class="form-field"><label>料金</label><input data-field="price" type="text" value="${escapeHtml(item.price)}"></div>
+            <div class="form-field full"><label>詳細</label><textarea data-field="detail">${escapeHtml(item.detail)}</textarea></div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function renderFaqEditor() {
+      el("faqEditorList").innerHTML = (config.faq || []).map((item, index) => `
+        <article class="editable-item" data-type="faq">
+          <div class="editable-item-head"><strong>FAQ ${index + 1}</strong><button class="mini-btn danger" type="button" data-remove-item>削除</button></div>
+          <div class="form-grid">
+            <div class="form-field full"><label>質問</label><input data-field="q" type="text" value="${escapeHtml(item.q)}"></div>
+            <div class="form-field full"><label>回答</label><textarea data-field="a">${escapeHtml(item.a)}</textarea></div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function switchEditTab(tabName) {
+      activeEditTab = tabName;
+      document.querySelectorAll(".edit-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.editTab === tabName));
+      document.querySelectorAll(".edit-panel-section").forEach(section => section.classList.toggle("active", section.dataset.editSection === tabName));
+      if (tabName === "json") {
+        collectFormIntoConfig();
+        el("configEditor").value = JSON.stringify(config, null, 2);
+      }
+    }
+
+    function openEditPanel() {
+      populateForm();
+      switchEditTab("basic");
+      el("editPanel").classList.add("is-open");
+    }
+
+    function closeEditPanel() { el("editPanel").classList.remove("is-open"); }
+
+    function saveConfigFromCurrentMode() {
+      try {
+        if (activeEditTab === "json") {
+          const next = JSON.parse(el("configEditor").value);
+          config = { ...structuredClone(DEFAULT_CONFIG), ...next };
+          populateForm();
+        } else {
+          collectFormIntoConfig();
+          el("configEditor").value = JSON.stringify(config, null, 2);
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+        render();
+  </script>
+</body>
+</html>
